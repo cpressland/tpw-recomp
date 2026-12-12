@@ -1,6 +1,5 @@
 # The pcrecomp a release builds with (.github/workflows/release.yml and the
-# Linux builds): upstream main with the Vulkan PR (#187) and the pacing and
-# texture-cache PR (#194, README), a commit on the fork's win32hle-vulkan
-# branch; plain main once both are merged.
+# Linux builds): upstream main with the Vulkan PR (#187, README), a commit on
+# the fork's win32hle-vulkan branch; plain main once that is merged.
 repository=cpressland/pcrecomp
-ref=f0a3fcc371397a25b2e97108423870d625fad727
+ref=795a87ff566c7e03c985271cf23bcf9c5c96179c
