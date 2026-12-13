@@ -152,12 +152,17 @@ static void read_resolution(void) {
 
 /* What the installer and the 2.0 patch leave in the registry (the no-CD
  * build's tp.reg, docs/RECON.md). The game folder is drive C:. The language
- * picks Data\Language\<name>: this European disc carries English (0x0809),
- * not the American release's 0x0409. */
+ * picks Data\Language\<name>: this European disc carries English (0x0809);
+ * the American release, Sim Theme Park (US Gold Edition 2.0, the same 2.0
+ * executable), installs American beside it, with its own narrator, and its
+ * installer sets 0x0409. */
 static void seed_registry(void) {
     const char *key = "Software\\Bullfrog Productions Ltd\\Theme Park World";
+    char american[PATH_MAX + 32];
+    int us = hle_host_path("C:\\Data\\Language\\American", american, sizeof american);
+    if (us) fprintf(stderr, "[tpw] the American release (Sim Theme Park): Data\\Language\\American\n");
     hle_reg_set_string(HKLM, key, "Version", "2.0");
-    hle_reg_set_dword(HKLM, key, "Language", 0x0809);
+    hle_reg_set_dword(HKLM, key, "Language", us ? 0x0409 : 0x0809);
     hle_reg_set_dword(HKLM, key, "BuildTypeCode", 0);
     hle_reg_set_string(HKLM, "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\TP.exe", "Path", "C:\\");
 }
@@ -179,6 +184,24 @@ static void report(const char *why) {
     fprintf(stderr, "\n");
 }
 
+#ifdef _WIN32
+/* Windows: the process's last chance at an exception (an access violation,
+ * a guest stack overflow), on the faulting thread. */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <mmsystem.h>
+static LONG WINAPI on_fault(EXCEPTION_POINTERS *ep) {
+    static volatile LONG once;
+    if (InterlockedExchange(&once, 1)) _exit(3);
+    char why[96];
+    snprintf(why, sizeof why, "fault: exception %08lX, address %p", ep->ExceptionRecord->ExceptionCode,
+             ep->ExceptionRecord->ExceptionAddress);
+    report(why);
+    recomp_dump_trace(why);
+    fflush(stderr);
+    _exit(3);
+}
+#else
 static void on_fault(int sig, siginfo_t *si, void *uc) {
     static volatile int once;
     (void)uc;
@@ -190,6 +213,7 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     fflush(stderr);
     _exit(3);
 }
+#endif
 
 static void *watchdog(void *arg) {
     (void)arg;
@@ -315,7 +339,7 @@ __attribute__((visibility("default"))) int tpw_main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) {
             static char path[PATH_MAX];          /* absolute: the run enters the game folder */
             const char *p = argv[++i];
-            if (p[0] == '/') snprintf(path, sizeof path, "%s", p);
+            if (p[0] == '/' || (p[0] && p[1] == ':')) snprintf(path, sizeof path, "%s", p);
             else { char cwd[PATH_MAX]; snprintf(path, sizeof path, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : ".", p); }
             g_shot = path;
         }
@@ -342,6 +366,10 @@ __attribute__((visibility("default"))) int tpw_main(int argc, char **argv) {
         return 1;
     }
 
+#ifdef _WIN32
+    SetUnhandledExceptionFilter(on_fault);
+    timeBeginPeriod(1);                  /* Sleep to the millisecond: the frame pacing and the mixer's waits */
+#else
     {   /* faults report on their own stack: a guest stack overflow is one */
         static uint8_t alt[1 << 16];
         stack_t ss = { .ss_sp = alt, .ss_size = sizeof alt };
@@ -355,6 +383,7 @@ __attribute__((visibility("default"))) int tpw_main(int argc, char **argv) {
         sigaction(SIGFPE, &sa, NULL);
         sigaction(SIGILL, &sa, NULL);
     }
+#endif
 
     win32hle_register(g_tpw_shims);    /* first: the game's own answers win */
     win32hle_register(tpw_won_shims);
