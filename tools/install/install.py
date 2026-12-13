@@ -1,10 +1,14 @@
 """From the disc image and the 2.0 patch to a game that runs, in one go.
 
     .venv/bin/python -I tools/install/install.py --iso TPWORLD.ISO --patch themeparkworld20patch.zip
+    .venv/bin/python -I tools/install/install.py --game-dir "/path/to/Sim Theme Park"
 
 Every step of the README's build, into one folder (by default the Mac's
 Application Support, where Theme Park World.app looks; on Linux
-$XDG_DATA_HOME/theme-park-world):
+$XDG_DATA_HOME/theme-park-world; on Windows %LOCALAPPDATA%/Theme Park World).
+--game-dir takes an installed copy in place of the disc and the patch: the
+American release, Sim Theme Park (US Gold Edition 2.0), whose tp.exe is the
+same 2.0 game without SafeDisc:
 
     game/             the disc's files patched to 2.0, the game unwrapped from
                       SafeDisc; its saves and settings are written here
@@ -58,6 +62,9 @@ DATA_VERSION = 1
 if sys.platform == 'darwin':
     DEFAULT_DEST = os.path.expanduser('~/Library/Application Support/Theme Park World')
     LIBRARY = 'libtpw.dylib'
+elif sys.platform == 'win32':
+    DEFAULT_DEST = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Theme Park World')
+    LIBRARY = 'libtpw.dll'
 else:
     DEFAULT_DEST = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'),
                                 'theme-park-world')
@@ -71,6 +78,11 @@ SPACE_NEEDED = 3 << 30       # the disc twice over, the lift and the build, at t
 DOWNLOAD_BASE = os.environ.get('TPW_DOWNLOAD_BASE', 'https://files.cpressland.io/public/tpw-recomp')
 DOWNLOADS = (('disc image', 'theme_park_world.iso', ISO_MD5, 'iso'),
              ('2.0 patch', 'theme_park_world_2_0_patch.zip', PATCH_MD5, 'patch'))
+
+# --game-dir: an installed game's tp.exe, by PE timestamp (run_lift.py's
+# EXE_STAMPS): the 2.0 game without SafeDisc. Sim Theme Park, the American
+# release (US Gold Edition 2.0), installs this one.
+INSTALLED_STAMPS = (0x63732172, 0x38DB8658)
 
 # What the build needs of each tree: what the app carries, and what is staged.
 SOURCES = {'tpw': ('CMakeLists.txt', 'run_lift.py', 'src/host', 'tools'),
@@ -157,7 +169,7 @@ def build_jobs():
         return int(own)
     try:
         mem = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
-    except (ValueError, OSError):
+    except (ValueError, OSError, AttributeError):       # AttributeError: Windows has no sysconf
         mem = 0
     cpus = os.cpu_count() or 1
     return max(1, min(cpus, mem // (2 << 30))) if mem else cpus
@@ -347,7 +359,8 @@ class Install:
     def need_inputs(self):
         for what, path, want in (('disc image', self.a.iso, ISO_MD5), ('2.0 patch', self.a.patch, PATCH_MD5)):
             if not path:
-                raise Failed('the game must be set up from the disc: give --iso and --patch, or --download')
+                raise Failed('the game must be set up from the disc: give --iso and --patch, or --download '
+                             '(or --game-dir for an installed copy)')
             if not os.path.isfile(path):
                 raise Failed(f'no {what} at {path}')
             say(f'checking the {what}...')
@@ -388,6 +401,44 @@ class Install:
         os.replace(v20, self.game)
         shutil.rmtree(self.tmp, ignore_errors=True)
         shutil.rmtree(os.path.join(self.dest, 'downloads'), ignore_errors=True)
+
+    def copy_game(self):
+        """An installed copy (--game-dir): checked and copied, saves carried over."""
+        src = os.path.abspath(self.a.game_dir)
+        exe = next((os.path.join(src, n) for n in os.listdir(src) if n.lower() == 'tp.exe'), None) \
+            if os.path.isdir(src) else None
+        if not exe:
+            raise Failed(f'no tp.exe in {src}: give the folder the game is installed in')
+        with open(exe, 'rb') as f:
+            head = f.read(4096)
+        nt = int.from_bytes(head[0x3C:0x40], 'little')
+        stamp = int.from_bytes(head[nt + 8:nt + 12], 'little') if nt + 12 <= len(head) else 0
+        if stamp not in INSTALLED_STAMPS:
+            raise Failed(f'{exe} is not a 2.0 game this can build (PE timestamp 0x{stamp:08X}): a SafeDisc '
+                         'tp.exe needs the disc steps (--iso and --patch)')
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        os.makedirs(self.tmp)
+        new = os.path.join(self.tmp, 'game')
+        say(f'copying {src}...')
+        shutil.copytree(src, new, ignore=shutil.ignore_patterns('save', 'enginedebug.txt'))
+        got = os.path.join(new, os.path.basename(exe))
+        os.replace(got, got + '.tmp')
+        os.replace(got + '.tmp', os.path.join(new, 'TP.EXE'))   # as the disc spells it: Linux minds the case
+        for rel in KEEP:
+            old = os.path.join(self.game, rel)
+            if os.path.exists(old):
+                dst = os.path.join(new, rel)
+                if os.path.isdir(dst):
+                    shutil.rmtree(dst)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                os.replace(old, dst)
+        if not os.path.exists(os.path.join(new, 'save')):      # the player's own saves, the first time
+            if os.path.isdir(os.path.join(src, 'save')):
+                shutil.copytree(os.path.join(src, 'save'), os.path.join(new, 'save'))
+        if os.path.exists(self.game):
+            os.replace(self.game, os.path.join(self.tmp, 'old-game'))
+        os.replace(new, self.game)
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def analyse(self):
         """The headers and imports, C++ classes, the function catalog, code in data."""
@@ -440,11 +491,12 @@ class Install:
             self.state = {}
         stale = self.stale(keys)
         # Downloading only when the disc's steps run and no files were given.
-        fetch = 'data' in stale and self.a.download and not (self.a.iso and self.a.patch)
+        fetch = 'data' in stale and self.a.download and not (self.a.iso and self.a.patch) and not self.a.game_dir
         steps = [('Checking the tools', self.check, None),
                  ('Copying the sources', self.stage, None),
                  *([('Downloading the game', self.download, None)] if fetch else []),
-                 ('Unpacking, patching and unwrapping the game', self.disc, 'data'),
+                 (('Copying your game', self.copy_game, 'data') if self.a.game_dir else
+                  ('Unpacking, patching and unwrapping the game', self.disc, 'data')),
                  ('Analysing the game', self.analyse, 'analysis'),
                  ('Translating the game to C', self.lift, 'lift'),
                  ('Compiling', self.compile, 'host')]
@@ -462,7 +514,7 @@ class Install:
                 self.save_state()
             say(f'    {title.lower()}: {time.time() - t:.0f} s')
         say('@done')
-        tpw = os.path.join(self.host, 'tpw')
+        tpw = os.path.join(self.host, 'tpw.exe' if sys.platform == 'win32' else 'tpw')
         say('done. Play with Theme Park World.app (app/build-app.sh), or from a terminal:' if sys.platform == 'darwin'
             else 'done. Play from a terminal:')
         say(f'  "{tpw}" --game "{self.game}" --run --resolution native')
@@ -484,6 +536,8 @@ def main():
     ap.add_argument('--patch', help='themeparkworld20patch.zip (needed the first time)')
     ap.add_argument('--download', action='store_true',
                     help='with no --iso and --patch, download both (TPW_DOWNLOAD_BASE)')
+    ap.add_argument('--game-dir', help='an installed copy instead of the disc and patch: Sim Theme Park, '
+                    'the American release (US Gold Edition 2.0)')
     ap.add_argument('--dest', default=DEFAULT_DEST, help='where it goes (default: %(default)s)')
     ap.add_argument('--pcrecomp', help='the pcrecomp checkout (default: ./pcrecomp, then ../pcrecomp)')
     ap.add_argument('--sdl-frameworks', help='a folder with SDL2.framework and SDL2_ttf.framework '
@@ -494,6 +548,10 @@ def main():
     a = ap.parse_args()
     if a.sdl_frameworks:
         a.sdl_frameworks = os.path.abspath(a.sdl_frameworks)
+    if sys.platform == 'win32' and a.download:
+        # The Windows build is made only from the player's own copy of the game.
+        say('error: on Windows, give your own copy of the game: --game-dir, or --iso and --patch')
+        sys.exit(1)
     try:
         if a.export_sources:
             export(a.export_sources, a.pcrecomp)

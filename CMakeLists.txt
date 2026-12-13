@@ -2,7 +2,7 @@
 # Theme Park World - static recompilation host
 #
 #   python3 run_lift.py --all     # -> src/recomp/gen/ (needs work/tp/functions.json)
-#   ./build-macos.sh              # -> build-macos/tpw
+#   ./build-macos.sh              # -> build-macos/tpw (build-windows.sh on Windows)
 #   build-macos/tpw --run
 # =============================================================================
 cmake_minimum_required(VERSION 3.20)
@@ -14,8 +14,8 @@ endif()
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
-if(NOT (APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-  message(FATAL_ERROR "macOS first, Linux next; there is no Windows host yet")
+if(NOT (APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW))
+  message(FATAL_ERROR "macOS, Linux, or Windows with MSYS2's MINGW64 gcc (build-windows.sh)")
 endif()
 
 set(PCRECOMP "${CMAKE_SOURCE_DIR}/../pcrecomp" CACHE PATH "pcrecomp checkout")
@@ -54,6 +54,11 @@ endif()
 set(HLE ${PCRECOMP}/runtime/win32hle)
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS "${HLE}/*.c")
 list(FILTER HLE_SOURCES EXCLUDE REGEX "_selftest\\.c$")
+# Windows: win32hle's POSIX from its win/ folder (mmap on VirtualAlloc,
+# realpath, dlopen...), force-included into every source.
+if(MINGW)
+  list(APPEND HLE_SOURCES ${HLE}/win/posix.c)
+endif()
 
 # Compiled once, linked twice: tpw, the program, and libtpw.dylib, the same
 # game for Theme Park World.app to load (app/launcher.m), entered at tpw_main.
@@ -72,8 +77,9 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
   target_compile_definitions(tpw_obj PRIVATE RECOMP_FLAT_MEMORY)
 else()
   # A fixed address lets the lifted code add a constant, not a global it
-  # reloads after every store. On a Mac 16 TB up is free on arm64 and x86-64.
-  if(APPLE)
+  # reloads after every store. On a Mac 16 TB up is free on arm64 and x86-64,
+# and on 64-bit Windows (128 TB of user space).
+  if(APPLE OR MINGW)
     set(TPW_MEM_BASE "0x100000000000ull" CACHE STRING "host address of the guest's 4 GB (empty: anywhere)")
   else()
     set(TPW_MEM_BASE "" CACHE STRING "host address of the guest's 4 GB (empty: anywhere)")
@@ -83,8 +89,19 @@ else()
   endif()
 endif()
 set(GEN_OPT "-O2" CACHE STRING "optimisation for the generated C")
-set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;${GEN_OPT};-fno-strict-aliasing;-fwrapv")
+set(GEN_FLAGS "-w;${GEN_OPT};-fno-strict-aliasing;-fwrapv")
+if(MINGW)
+  # Debug info for the largest lifted files is more than mingw's COFF objects
+  # take (gcc fails with no message); the host and win32hle keep theirs.
+  list(APPEND GEN_FLAGS -g0)
+endif()
+set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "${GEN_FLAGS}")
 target_compile_options(tpw_obj PRIVATE -fno-strict-aliasing -fwrapv)
+if(MINGW)
+  target_include_directories(tpw_obj PRIVATE ${HLE}/win)
+  target_compile_options(tpw_obj PRIVATE -include ${HLE}/win/posix.h)
+  target_link_libraries(tpw_obj PUBLIC winmm)      # timeBeginPeriod (main.c)
+endif()
 target_link_libraries(tpw_obj PUBLIC tpw_sdl pthread m ${CMAKE_DL_LIBS})   # dl: the Vulkan loader, opened at run time
 # Direct3D on the GPU: Metal (--renderer metal), without ARC (d3d_metal.m).
 if(APPLE)

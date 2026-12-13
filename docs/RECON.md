@@ -323,3 +323,19 @@ stop the run.
 - **Tried and dropped**: squeezing all `w = 1` geometry at the projection
   (pixel-sized text detaches), and giving the GUI a 4:3 width at
   `0xFAA5C4` (absolute positions then crowd to the left).
+
+## The American release: Sim Theme Park (US Gold Edition 2.0)
+
+`tp.exe` 3,734,528 bytes, MD5 `8053996603dac7cc45b7c7baeacb27fa`, PE
+timestamp `0x63732172` (the no-CD stamp `run_lift.py` already names), with no
+SafeDisc. Its sections are the 2.0 game's: `.text` at 0x1000 (0x2e5a7a),
+`cseg` at 0x2e7000, the same imports (125 KERNEL32, 38 USER32, 367 in all),
+and every patch address in `run_lift.py` decodes to the instruction its
+comment describes. The MD5 is not the no-CD file's (`e4c2a897...`), so some
+bytes differ. Which ones has not been checked against that file. The
+pipeline lifts it with no changes: `Functions: 33086` from disasm32 (on
+Windows and on Linux), `lifted 35717   not-lifted stubs 0   errors 0`.
+
+The data adds `Data\Language\American` beside `English` (60 of their files
+differ: fonts and strings) and the American narrator, chosen by the
+registry's `Language` 0x0409 (src/host/main.c).
