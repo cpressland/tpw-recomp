@@ -218,6 +218,12 @@ own Ed25519 signature: the workflow signs with the `SPARKLE_PRIVATE_KEY`
 secret, and the app holds the public half, `app/sparkle-public-key.txt`.
 pcrecomp is the commit `app/pcrecomp.lock` names, on upstream `main`.
 
+The same tag runs `.github/workflows/appimage.yml`, which builds the AppImages.
+Whichever finishes first makes the release (`app/publish.sh`), so Linux does
+not wait for a Mac runner; if none comes, run release.yml's failed job again.
+The release is marked as the latest once the Mac's files are on it, as the
+app's updates and `install.sh` are fetched from the latest.
+
 The same tag runs `.github/workflows/flatpak.yml`: `app/linux/build-flatpak.sh`
 builds the Flatpak on x86-64 and arm64 runners (from the tagged commit's
 checked-in files and pcrecomp at the lock) and attaches them to the
@@ -323,6 +329,18 @@ the lobby and Lost Kingdom, which must open, draw and move with no fault
 ```
 python3 -I tools/test/smoke.py build-macos/tpw game
 ```
+
+Before a tag, on a computer with the game, one command builds this checkout
+with the locked pcrecomp in `work/release-check` and tests it all: the two
+above, then it runs the smoke test:
+
+```
+tools/test/release_check.sh "$HOME/Library/Application Support/Theme Park World"    # then: again
+```
+
+Each Monday `.github/workflows/pcrecomp-next.yml` runs the checks that need no
+game on upstream pcrecomp's newest `main` (`tools/test/pcrecomp_next.sh`), so
+a change there that does not fit shows before the lock moves.
 
 ## License
 
