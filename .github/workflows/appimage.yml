@@ -86,4 +86,5 @@ jobs:
           path: up
 
       - name: Publish
-        run: app/publish.sh "Theme Park World ${GITHUB_REF_NAME#v}" up/*.AppImage
+        run: |
+          app/publish.sh "Theme Park World ${GITHUB_REF_NAME#v}" up/*.AppImage
