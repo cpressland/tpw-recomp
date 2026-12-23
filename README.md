@@ -301,6 +301,29 @@ Linux launcher (SDL, as the game is); `TPW_LAUNCHER_SHOT=FILE.bmp` with
    display), and the time between is idle: `HLE_MAX_FPS=0` lifts the cap.
    On an M1 Pro a park takes about 40% of one core, down from 120%.
 
+## Tests
+
+Two need no game files, and CI runs them on each pull request
+(`.github/workflows/ci.yml`):
+
+```
+.venv/bin/python -I tools/test/test_tools.py       # the tools, on made-up inputs (fixtures.py)
+PCRECOMP=../pcrecomp tools/test/host_build.sh      # the host, on a stand-in for the lifted code
+```
+
+`host_build.sh` is the real CMake build with no lifted functions: it shows
+that the host and `app/pcrecomp.lock`'s pcrecomp compile, link and start
+together, so run it when the lock moves. With `PCRECOMP` set,
+`test_tools.py` tests `run_lift.py`'s patches too.
+
+One plays the game, headless, on a copy of its folder: past the intros, into
+the lobby and Lost Kingdom, which must open, draw and move with no fault
+(four and a half minutes; `--keep DIR` keeps the pictures and the log):
+
+```
+python3 -I tools/test/smoke.py build-macos/tpw game
+```
+
 ## License
 
 MIT for this repository's own code. Theme Park World is © Electronic Arts;
