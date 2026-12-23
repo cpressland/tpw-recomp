@@ -1,5 +1,4 @@
 # The pcrecomp a release builds with (.github/workflows/release.yml and the
-# Linux builds): upstream main with the Vulkan PR (#187, README), a commit on
-# the fork's win32hle-vulkan branch; plain main once that is merged.
-repository=cpressland/pcrecomp
-ref=795a87ff566c7e03c985271cf23bcf9c5c96179c
+# Linux builds): upstream main, which has everything this game needs.
+repository=sp00nznet/pcrecomp
+ref=44e637c0e9f5b07e524992b7aab6c353dfb7642e

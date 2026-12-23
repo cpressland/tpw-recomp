@@ -13,9 +13,8 @@ sound effects, drawn through DirectX 6's Direct3D at up to 2048x1536 and
 played with the mouse and keyboard. See [docs/bringup.md](docs/bringup.md)
 and [docs/RECON.md](docs/RECON.md).
 
-It needs pcrecomp's `main` plus one win32hle change still awaiting review
-upstream, the Vulkan renderer; see
-[pcrecomp: pending merges](#pcrecomp-pending-merges).
+It builds with pcrecomp's `main`, at the commit `app/pcrecomp.lock` names; see
+[pcrecomp](#pcrecomp).
 
 ## Playing on a Mac
 
@@ -132,27 +131,16 @@ game back out as a plain executable (docs/RECON.md). No cracked executable
 is needed. The 2000-era no-CD `tp.exe`
 (MD5 `e4c2a8979d1a5d7e705976c1d4d511be`) still works in its place.
 
-## pcrecomp: pending merges
+## pcrecomp
 
 Everything this game needed from win32hle is in
-[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main` but the
-Vulkan renderer:
-
-| PR | Branch | What it adds | Needed? |
-|----|--------|--------------|---------|
-| [#187](https://github.com/sp00nznet/pcrecomp/pull/187) | `win32hle-vulkan` | Direct3D on the GPU through Vulkan (Linux) | **Yes.** The host calls `hle_d3d_vulkan_enable` (a stub where Vulkan's headers are missing). |
-
-`win32hle-vulkan` is upstream `main` with Vulkan, and the commit
-`app/pcrecomp.lock` names is on it. To build against it:
+[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main`, the
+Vulkan renderer (#187) last. `app/pcrecomp.lock` names the commit a release
+builds with. To build against it, in the clone beside this repository:
 
 ```
-cd ../pcrecomp
-git remote add cpressland https://github.com/cpressland/pcrecomp
-git fetch cpressland
-git switch -c tpw cpressland/win32hle-vulkan
+git -C ../pcrecomp checkout "$(sed -n 's/^ref=//p' app/pcrecomp.lock)"
 ```
-
-Once #187 is merged, build against plain `main`.
 
 ## Building (macOS)
 
@@ -166,7 +154,7 @@ some-folder/
   tpw-recomp/    <- this repository
 ```
 
-on `main` with the Vulkan branch, as above.
+at `app/pcrecomp.lock`'s commit, as above.
 
 ### In one command
 
@@ -228,8 +216,7 @@ Pushing a tag `v1.2.3` runs `.github/workflows/release.yml`, which runs
 The app is signed ad hoc, not notarized. Sparkle checks each update with its
 own Ed25519 signature: the workflow signs with the `SPARKLE_PRIVATE_KEY`
 secret, and the app holds the public half, `app/sparkle-public-key.txt`.
-pcrecomp is the commit `app/pcrecomp.lock` names: upstream `main` with the
-Vulkan PR, on its branch.
+pcrecomp is the commit `app/pcrecomp.lock` names, on upstream `main`.
 
 The same tag runs `.github/workflows/flatpak.yml`: `app/linux/build-flatpak.sh`
 builds the Flatpak on x86-64 and arm64 runners (from the tagged commit's
