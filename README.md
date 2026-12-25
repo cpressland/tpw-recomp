@@ -15,9 +15,8 @@ sound effects, drawn through DirectX 6's Direct3D at up to 2048x1536 and
 played with the mouse and keyboard. See [docs/bringup.md](docs/bringup.md)
 and [docs/RECON.md](docs/RECON.md).
 
-It needs pcrecomp's `main` plus one win32hle change still awaiting review
-upstream, the Vulkan renderer; see
-[pcrecomp: pending merges](#pcrecomp-pending-merges).
+It builds with pcrecomp's `main`, at the commit `app/pcrecomp.lock` names; see
+[pcrecomp](#pcrecomp).
 
 ## Playing on a Mac
 
@@ -158,27 +157,16 @@ game back out as a plain executable (docs/RECON.md). No cracked executable
 is needed. The 2000-era no-CD `tp.exe`
 (MD5 `e4c2a8979d1a5d7e705976c1d4d511be`) still works in its place.
 
-## pcrecomp: pending merges
+## pcrecomp
 
 Everything this game needed from win32hle is in
-[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main` but the
-Vulkan renderer:
-
-| PR | Branch | What it adds | Needed? |
-|----|--------|--------------|---------|
-| [#187](https://github.com/sp00nznet/pcrecomp/pull/187) | `win32hle-vulkan` | Direct3D on the GPU through Vulkan (Linux) | **Yes.** The host calls `hle_d3d_vulkan_enable` (a stub where Vulkan's headers are missing). |
-
-That branch is upstream `main` with Vulkan, and the commit
-`app/pcrecomp.lock` names is on it. To build against it:
+[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main`, the
+Vulkan renderer (#187) last. `app/pcrecomp.lock` names the commit a release
+builds with. To build against it, in the clone beside this repository:
 
 ```
-cd ../pcrecomp
-git remote add cpressland https://github.com/cpressland/pcrecomp
-git fetch cpressland
-git switch -c tpw cpressland/win32hle-vulkan
+git -C ../pcrecomp checkout "$(sed -n 's/^ref=//p' app/pcrecomp.lock)"
 ```
-
-Once #187 is merged, build against plain `main`.
 
 ## Building (macOS)
 
@@ -192,7 +180,7 @@ some-folder/
   tpw-recomp/    <- this repository
 ```
 
-on `main` with the Vulkan branch, as above.
+at `app/pcrecomp.lock`'s commit, as above.
 
 ### In one command
 
@@ -258,8 +246,13 @@ Pushing a tag `v1.2.3` runs `.github/workflows/release.yml`, which runs
 The app is signed ad hoc, not notarized. Sparkle checks each update with its
 own Ed25519 signature: the workflow signs with the `SPARKLE_PRIVATE_KEY`
 secret, and the app holds the public half, `app/sparkle-public-key.txt`.
-pcrecomp is the commit `app/pcrecomp.lock` names: upstream `main` with the
-Vulkan PR, on its branch.
+pcrecomp is the commit `app/pcrecomp.lock` names, on upstream `main`.
+
+The same tag runs `.github/workflows/appimage.yml`, which builds the AppImages.
+Whichever finishes first makes the release (`app/publish.sh`), so Linux does
+not wait for a Mac runner; if none comes, run release.yml's failed job again.
+The release is marked as the latest once the Mac's files are on it, as the
+app's updates and `install.sh` are fetched from the latest.
 
 The same tag runs `.github/workflows/flatpak.yml`: `app/linux/build-flatpak.sh`
 builds the Flatpak on x86-64 and arm64 runners (from the tagged commit's
@@ -321,6 +314,11 @@ Linux launcher (SDL, as the game is); `TPW_LAUNCHER_SHOT=FILE.bmp` with
    movies keep 4:3 too, with black at the sides. Halloween's lightning no
    longer flashes the whole screen to its negative, which on a large bright
    screen is enough to make you flinch (`TPW_LIGHTNING_FLASH=1` brings it back).
+   For testing, `TPW_CASH=N` puts $N in the bank of each park as it opens,
+   to try what a park cannot yet afford; spending and income carry on from
+   there (`flatpak run --env=TPW_CASH=1000000 io.cpressland.ThemeParkWorld`,
+   `open --env TPW_CASH=1000000 -a "Theme Park World"`, or
+   `TPW_CASH=1000000 %command%` in a Steam shortcut's launch options).
    Direct3D draws on the GPU through Metal on a Mac (pcrecomp's
    `d3d_metal.m`) and Vulkan on Linux (`d3d_vulkan.c`, which needs Vulkan's
    headers to build and falls back to software without a Vulkan 1.3 GPU);
@@ -344,6 +342,41 @@ Linux launcher (SDL, as the game is); `TPW_LAUNCHER_SHOT=FILE.bmp` with
    they can be changed without a terminal. The first start writes it with
    their defaults; a variable set in the environment wins over it
    (`src/host/settings.c`).
+
+## Tests
+
+Two need no game files, and CI runs them on each pull request
+(`.github/workflows/ci.yml`):
+
+```
+.venv/bin/python -I tools/test/test_tools.py       # the tools, on made-up inputs (fixtures.py)
+PCRECOMP=../pcrecomp tools/test/host_build.sh      # the host, on a stand-in for the lifted code
+```
+
+`host_build.sh` is the real CMake build with no lifted functions: it shows
+that the host and `app/pcrecomp.lock`'s pcrecomp compile, link and start
+together, so run it when the lock moves. With `PCRECOMP` set,
+`test_tools.py` tests `run_lift.py`'s patches too.
+
+One plays the game, headless, on a copy of its folder: past the intros, into
+the lobby and Lost Kingdom, which must open, draw and move with no fault
+(four and a half minutes; `--keep DIR` keeps the pictures and the log):
+
+```
+python3 -I tools/test/smoke.py build-macos/tpw game
+```
+
+Before a tag, on a computer with the game, one command builds this checkout
+with the locked pcrecomp in `work/release-check` and tests it all: the two
+above, then it runs the smoke test:
+
+```
+tools/test/release_check.sh "$HOME/Library/Application Support/Theme Park World"    # then: again
+```
+
+Each Monday `.github/workflows/pcrecomp-next.yml` runs the checks that need no
+game on upstream pcrecomp's newest `main` (`tools/test/pcrecomp_next.sh`), so
+a change there that does not fit shows before the lock moves.
 
 ## License
 

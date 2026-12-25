@@ -43,5 +43,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd build-app/release
-          gh release create "$GITHUB_REF_NAME" --title "Theme Park World ${GITHUB_REF_NAME#v}" --generate-notes \
+          ../../app/publish.sh --latest "Theme Park World ${GITHUB_REF_NAME#v}" \
             Theme-Park-World-*.dmg Theme-Park-World-*.zip Theme-Park-World.dmg Theme-Park-World.zip install.sh appcast.xml
