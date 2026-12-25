@@ -29,7 +29,8 @@
   },
   "start": {
     "program": ["Theme Park World.app/Contents/MacOS/Theme Park World", "Theme-Park-World-x86_64.AppImage"],
-    "env": { "TPW_PLAY_NOW": "1" }
+    "env": { "TPW_PLAY_NOW": "1" },
+    "opens": "game"
   },
   "config": [
     {
@@ -133,5 +134,8 @@
   "actions": [
     { "id": "open-saves", "label": "Open saves", "open": "saves" },
     { "id": "open-logs", "label": "Open logs", "open": "logs" }
-  ]
+  ],
+  "system": {
+    "macos": { "version": "26", "minimum": { "os": "macOS 26 or later", "cpu": "Apple silicon" } }
+  }
 }
