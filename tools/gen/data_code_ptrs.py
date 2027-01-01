@@ -22,6 +22,7 @@ def main(exe, catalog, out):
     known = {f['address'] for f in json.load(open(catalog))['functions']}
     pe = pefile.PE(exe)
     img = pe.get_memory_mapped_image()
+    pe.close()                             # Windows cannot delete a mapped file (the tests do)
     base = pe.OPTIONAL_HEADER.ImageBase
     code = [(base + s.VirtualAddress, base + s.VirtualAddress + s.Misc_VirtualSize)
             for s in pe.sections if s.Characteristics & 0x20000000]
