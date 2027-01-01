@@ -1,8 +1,8 @@
 # Theme Park World — Static Recompilation
 
 A static recompilation of Bullfrog's **Theme Park World** (1999), version
-2.0, from its shipping Win32 binary to native C, targeting **macOS** first
-and Linux after. Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp)
+2.0, from its shipping Win32 binary to native C, targeting **macOS** first,
+then Linux and Windows. Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp)
 toolchain and its `runtime/win32hle`, with ideas borrowed from
 [redalert2-recomp](https://github.com/sp00nznet/redalert2-recomp).
 
@@ -130,6 +130,61 @@ an emulator against the disc image, lets it decrypt the game, and writes the
 game back out as a plain executable (docs/RECON.md). No cracked executable
 is needed. The 2000-era no-CD `tp.exe`
 (MD5 `e4c2a8979d1a5d7e705976c1d4d511be`) still works in its place.
+
+## Sim Theme Park: the American release
+
+In North America the game was sold as **Sim Theme Park**. The US Gold
+Edition 2.0's `tp.exe` is the same 2.0 game without SafeDisc. It has the
+same PE timestamp as the no-CD `tp.exe` above (`0x63732172`), and every
+address `run_lift.py` patches decodes to the same instruction. What differs
+is the data: it installs `Data\Language\American` beside `English`, with the
+American narrator, and its installer sets the language to `0x0409`. The
+host chooses American when that folder is there and English otherwise.
+
+Build it from your installed copy:
+
+```
+.venv/bin/python -I tools/install/install.py --game-dir "/path/to/Sim Theme Park"
+```
+
+or by hand as in [Step by step](#step-by-step), with `game/` a copy of the
+installed folder (the disc steps are not needed). A SafeDisc-protected
+`tp.exe` is refused, because only the disc steps can unwrap it.
+
+## Playing on Windows
+
+The same host builds as a 64-bit Windows program with MSYS2's UCRT64 gcc,
+on win32hle as on a Mac and on Linux. Direct3D draws through Vulkan where
+there is a Vulkan GPU, and in software otherwise.
+
+On Windows the game is only built from **your own copy**. Give
+`--game-dir` (Sim Theme Park, installed) or `--iso` and `--patch`.
+`--download` is refused there, because the people adding Windows support
+don't distribute game software.
+
+1. [MSYS2](https://www.msys2.org/), then in its UCRT64 shell:
+   ```
+   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl2-compat \
+             mingw-w64-ucrt-x86_64-sdl2-ttf mingw-w64-ucrt-x86_64-vulkan-headers
+   ```
+2. A Windows Python 3.10+ with this repository's packages
+   (`py -3 -m pip install -r requirements.txt`), and [pcrecomp](#pcrecomp)
+   beside this repository.
+3. From the UCRT64 shell, with the Windows Python and UCRT64's tools on
+   the `PATH`:
+   ```
+   py -3 -I tools/install/install.py --game-dir "/c/Program Files (x86)/SimTheme Park"
+   ```
+   It goes to `%LOCALAPPDATA%\Theme Park World`, and ends by saying how to
+   play. By hand, `./build-windows.sh` builds `build-windows/tpw.exe` and
+   copies the DLLs it needs beside it, so it also runs from Explorer:
+   `build-windows/tpw --run --resolution native`.
+
+The generated C is built without debug information on Windows, because
+mingw's COFF objects can't hold it for the largest lifted files. The host
+and win32hle keep theirs. Networking reports offline (the Won servers are
+long gone anyway).
 
 ## pcrecomp
 

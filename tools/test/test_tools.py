@@ -3,6 +3,7 @@ laid out as the real ones are.
 
     PCRECOMP=../pcrecomp .venv/bin/python -I tools/test/test_tools.py
 """
+import argparse
 import json
 import os
 import random
@@ -241,6 +242,25 @@ class Sync(unittest.TestCase):
             self.write(p, b'abc')
             self.assertEqual(install.md5(p, seen.append), '900150983cd24fb0d6963f7d28e17f72')
             self.assertEqual(seen, [1.0])
+
+    def test_game_dir(self):
+        """--game-dir: a 2.0 tp.exe only, its saves kept, its own display settings not."""
+        with tempfile.TemporaryDirectory() as t:
+            src, dest = os.path.join(t, 'src'), os.path.join(t, 'dest')
+            exe = lambda stamp: struct.pack('<60xI4s4xI', 64, b'PE', stamp)
+            for name, data in (('tp.exe', exe(0x63732172)), ('dialog.tcf', b'1'), ('save/a', b'theirs')):
+                self.write(os.path.join(src, name), data)
+            os.makedirs(os.path.join(t, 'pc', 'runtime', 'win32hle'))
+            a = argparse.Namespace(dest=dest, pcrecomp=os.path.join(t, 'pc'), sdl_frameworks=None, game_dir=src)
+            install.Install(a).copy_game()
+            self.assertEqual(sorted(os.listdir(os.path.join(dest, 'game'))), ['TP.EXE', 'save'])
+            self.write(os.path.join(dest, 'game', 'save', 'a'), b'ours')
+            install.Install(a).copy_game()                          # again: the saves made since stay
+            with open(os.path.join(dest, 'game', 'save', 'a'), 'rb') as f:
+                self.assertEqual(f.read(), b'ours')
+            self.write(os.path.join(src, 'tp.exe'), exe(0x38000000))
+            with self.assertRaises(install.Failed):
+                install.Install(a).copy_game()
 
 
 BASE = 0x10000000
