@@ -1,4 +1,4 @@
 # The pcrecomp a release builds with (.github/workflows/release.yml and the
 # Linux builds): upstream main, which has everything this game needs.
 repository=sp00nznet/pcrecomp
-ref=d549b49a1e1d51fc4d8bd835fcde5c45aa4faabe
+ref=82db543f65f68e8c3154d722661b74e20aad7a2a
