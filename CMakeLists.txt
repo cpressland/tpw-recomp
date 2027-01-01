@@ -15,7 +15,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 if(NOT (APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW))
-  message(FATAL_ERROR "macOS, Linux, or Windows with MSYS2's MINGW64 gcc (build-windows.sh)")
+  message(FATAL_ERROR "macOS, Linux, or Windows with MSYS2's UCRT64 gcc (build-windows.sh)")
 endif()
 
 set(PCRECOMP "${CMAKE_SOURCE_DIR}/../pcrecomp" CACHE PATH "pcrecomp checkout")
@@ -78,7 +78,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 else()
   # A fixed address lets the lifted code add a constant, not a global it
   # reloads after every store. On a Mac 16 TB up is free on arm64 and x86-64,
-# and on 64-bit Windows (128 TB of user space).
+  # and on 64-bit Windows (128 TB of user space).
   if(APPLE OR MINGW)
     set(TPW_MEM_BASE "0x100000000000ull" CACHE STRING "host address of the guest's 4 GB (empty: anywhere)")
   else()

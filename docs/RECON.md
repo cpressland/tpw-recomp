@@ -333,8 +333,8 @@ SafeDisc. Its sections are the 2.0 game's: `.text` at 0x1000 (0x2e5a7a),
 and every patch address in `run_lift.py` decodes to the instruction its
 comment describes. The MD5 is not the no-CD file's (`e4c2a897...`), so some
 bytes differ. Which ones has not been checked against that file. The
-pipeline lifts it with no changes: `Functions: 33086` from disasm32 (on
-Windows and on Linux), `lifted 35717   not-lifted stubs 0   errors 0`.
+pipeline lifts it with no changes, the same on Windows and on Linux:
+`lifted 35587   not-lifted stubs 0   errors 0` with pcrecomp d549b49.
 
 The data adds `Data\Language\American` beside `English` (60 of their files
 differ: fonts and strings) and the American narrator, chosen by the

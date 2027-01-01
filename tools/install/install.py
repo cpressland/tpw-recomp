@@ -420,7 +420,9 @@ class Install:
         os.makedirs(self.tmp)
         new = os.path.join(self.tmp, 'game')
         say(f'copying {src}...')
-        shutil.copytree(src, new, ignore=shutil.ignore_patterns('save', 'enginedebug.txt'))
+        # Not dialog.tcf, the display Windows' own run chose: with it --resolution is
+        # ignored and the menus have no text.
+        shutil.copytree(src, new, ignore=shutil.ignore_patterns('save', 'enginedebug.txt', 'dialog.tcf'))
         got = os.path.join(new, os.path.basename(exe))
         os.replace(got, got + '.tmp')
         os.replace(got + '.tmp', os.path.join(new, 'TP.EXE'))   # as the disc spells it: Linux minds the case
