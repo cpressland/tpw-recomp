@@ -13,9 +13,8 @@ sound effects, drawn through DirectX 6's Direct3D at up to 2048x1536 and
 played with the mouse and keyboard. See [docs/bringup.md](docs/bringup.md)
 and [docs/RECON.md](docs/RECON.md).
 
-It needs pcrecomp's `main` plus one win32hle change still awaiting review
-upstream, the Vulkan renderer; see
-[pcrecomp: pending merges](#pcrecomp-pending-merges).
+It builds with pcrecomp's `main`, at the commit `app/pcrecomp.lock` names; see
+[pcrecomp](#pcrecomp).
 
 ## Playing on a Mac
 
@@ -154,27 +153,25 @@ installed folder (the disc steps are not needed). A SafeDisc-protected
 
 ## Playing on Windows
 
-The same host builds as a 64-bit Windows program with MSYS2's MINGW64 gcc,
+The same host builds as a 64-bit Windows program with MSYS2's UCRT64 gcc,
 on win32hle as on a Mac and on Linux. Direct3D draws through Vulkan where
-there is a Vulkan GPU, and in software otherwise. It needs pcrecomp's
-`win32hle-windows` branch ([#273](https://github.com/sp00nznet/pcrecomp/pull/273))
-until that is merged.
+there is a Vulkan GPU, and in software otherwise.
 
 On Windows the game is only built from **your own copy**. Give
 `--game-dir` (Sim Theme Park, installed) or `--iso` and `--patch`.
 `--download` is refused there, because the people adding Windows support
 don't distribute game software.
 
-1. [MSYS2](https://www.msys2.org/), then in its MINGW64 shell:
+1. [MSYS2](https://www.msys2.org/), then in its UCRT64 shell:
    ```
-   pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja \
-             mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_ttf \
-             mingw-w64-x86_64-vulkan-headers
+   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl2-compat \
+             mingw-w64-ucrt-x86_64-sdl2-ttf mingw-w64-ucrt-x86_64-vulkan-headers
    ```
-2. A Windows Python 3.10+ with `pefile capstone unicorn`
-   (`py -3 -m pip install pefile capstone unicorn`), and pcrecomp beside this
-   repository on `win32hle-windows`.
-3. From the MINGW64 shell, with the Windows Python and MINGW64's tools on
+2. A Windows Python 3.10+ with this repository's packages
+   (`py -3 -m pip install -r requirements.txt`), and [pcrecomp](#pcrecomp)
+   beside this repository.
+3. From the UCRT64 shell, with the Windows Python and UCRT64's tools on
    the `PATH`:
    ```
    py -3 -I tools/install/install.py --game-dir "/c/Program Files (x86)/SimTheme Park"
@@ -189,28 +186,16 @@ mingw's COFF objects can't hold it for the largest lifted files. The host
 and win32hle keep theirs. Networking reports offline (the Won servers are
 long gone anyway).
 
-## pcrecomp: pending merges
+## pcrecomp
 
 Everything this game needed from win32hle is in
-[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main` but the
-Vulkan renderer:
-
-| PR | Branch | What it adds | Needed? |
-|----|--------|--------------|---------|
-| [#187](https://github.com/sp00nznet/pcrecomp/pull/187) | `win32hle-vulkan` | Direct3D on the GPU through Vulkan (Linux) | **Yes.** The host calls `hle_d3d_vulkan_enable` (a stub where Vulkan's headers are missing). |
-| [#273](https://github.com/sp00nznet/pcrecomp/pull/273) | `win32hle-windows` | win32hle on Windows (mingw-w64) | Windows only. macOS and Linux build without it. |
-
-`win32hle-vulkan` is upstream `main` with Vulkan, and the commit
-`app/pcrecomp.lock` names is on it. To build against it:
+[sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)'s `main`, the
+Vulkan renderer (#187) last. `app/pcrecomp.lock` names the commit a release
+builds with. To build against it, in the clone beside this repository:
 
 ```
-cd ../pcrecomp
-git remote add cpressland https://github.com/cpressland/pcrecomp
-git fetch cpressland
-git switch -c tpw cpressland/win32hle-vulkan
+git -C ../pcrecomp checkout "$(sed -n 's/^ref=//p' app/pcrecomp.lock)"
 ```
-
-Once #187 is merged, build against plain `main`.
 
 ## Building (macOS)
 
@@ -224,7 +209,7 @@ some-folder/
   tpw-recomp/    <- this repository
 ```
 
-on `main` with the Vulkan branch, as above.
+at `app/pcrecomp.lock`'s commit, as above.
 
 ### In one command
 
@@ -286,8 +271,13 @@ Pushing a tag `v1.2.3` runs `.github/workflows/release.yml`, which runs
 The app is signed ad hoc, not notarized. Sparkle checks each update with its
 own Ed25519 signature: the workflow signs with the `SPARKLE_PRIVATE_KEY`
 secret, and the app holds the public half, `app/sparkle-public-key.txt`.
-pcrecomp is the commit `app/pcrecomp.lock` names: upstream `main` with the
-Vulkan PR, on its branch.
+pcrecomp is the commit `app/pcrecomp.lock` names, on upstream `main`.
+
+The same tag runs `.github/workflows/appimage.yml`, which builds the AppImages.
+Whichever finishes first makes the release (`app/publish.sh`), so Linux does
+not wait for a Mac runner; if none comes, run release.yml's failed job again.
+The release is marked as the latest once the Mac's files are on it, as the
+app's updates and `install.sh` are fetched from the latest.
 
 The same tag runs `.github/workflows/flatpak.yml`: `app/linux/build-flatpak.sh`
 builds the Flatpak on x86-64 and arm64 runners (from the tagged commit's
@@ -371,6 +361,41 @@ Linux launcher (SDL, as the game is); `TPW_LAUNCHER_SHOT=FILE.bmp` with
    refreshes, never fewer than keep it near 60 a second (2 on a 120 Hz
    display), and the time between is idle: `HLE_MAX_FPS=0` lifts the cap.
    On an M1 Pro a park takes about 40% of one core, down from 120%.
+
+## Tests
+
+Two need no game files, and CI runs them on each pull request
+(`.github/workflows/ci.yml`):
+
+```
+.venv/bin/python -I tools/test/test_tools.py       # the tools, on made-up inputs (fixtures.py)
+PCRECOMP=../pcrecomp tools/test/host_build.sh      # the host, on a stand-in for the lifted code
+```
+
+`host_build.sh` is the real CMake build with no lifted functions: it shows
+that the host and `app/pcrecomp.lock`'s pcrecomp compile, link and start
+together, so run it when the lock moves. With `PCRECOMP` set,
+`test_tools.py` tests `run_lift.py`'s patches too.
+
+One plays the game, headless, on a copy of its folder: past the intros, into
+the lobby and Lost Kingdom, which must open, draw and move with no fault
+(four and a half minutes; `--keep DIR` keeps the pictures and the log):
+
+```
+python3 -I tools/test/smoke.py build-macos/tpw game
+```
+
+Before a tag, on a computer with the game, one command builds this checkout
+with the locked pcrecomp in `work/release-check` and tests it all: the two
+above, then it runs the smoke test:
+
+```
+tools/test/release_check.sh "$HOME/Library/Application Support/Theme Park World"    # then: again
+```
+
+Each Monday `.github/workflows/pcrecomp-next.yml` runs the checks that need no
+game on upstream pcrecomp's newest `main` (`tools/test/pcrecomp_next.sh`), so
+a change there that does not fit shows before the lock moves.
 
 ## License
 
